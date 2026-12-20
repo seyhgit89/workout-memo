@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="운동메모" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>운동메모 — 초간편 운동 기록 &amp; 추세</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #131c31;
+      --card-2: #1a2642;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --border: rgba(148, 163, 184, 0.18);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 28px);
+      max-width: 720px;
+      margin-inline: auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 0 10px;
+    }
+    h1 { font-size: 1.2rem; margin: 0; font-weight: 700; }
+    .sub { font-size: 0.78rem; color: var(--muted); }
+    .toolbar { display: flex; gap: 6px; flex-wrap: wrap; }
+    button {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary { background: var(--accent); color: #061322; border: none; }
+    button.ok { background: var(--accent-2); color: #052e16; border: none; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .input-row { display: flex; gap: 8px; }
+    input, select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 13px;
+      font-size: 0.98rem;
+      outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+    .preview {
+      margin-top: 8px;
+      font-size: 0.84rem;
+      color: var(--accent);
+      min-height: 20px;
+    }
+    .chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .chip {
+      font-size: 0.76rem;
+      padding: 6px 9px;
+      border-radius: 999px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .timer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .timer-val { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .log-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .log-item:last-child { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+      margin-right: 6px;
+    }
+    .meta { font-size: 0.84rem; color: var(--muted); margin-top: 3px; }
+    .actions { display: flex; gap: 5px; shrink: 0; }
+    canvas { width: 100%; height: 180px; display: block; }
+    .unknown-box {
+      margin-top: 8px;
+      display: none;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .unknown-box.show { display: flex; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>운동메모</h1>
+      <div class="sub">줄임말 자동 분류 · 세트 타이머 · 추세</div>
+    </div>
+    <div class="toolbar">
+      <button onclick="exportJson()">백업</button>
+      <button onclick="document.getElementById('importFile').click()">복원</button>
+      <input id="importFile" type="file" accept=".json" style="display:none" onchange="importJson(event)" />
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="timer-bar">
+      <div>
+        <div class="sub">휴식 타이머</div>
+        <div class="timer-val" id="timerDisplay">00:00</div>
+      </div>
+      <div class="toolbar">
+        <button onclick="startTimer(60)">60초</button>
+        <button onclick="startTimer(90)">90초</button>
+        <button onclick="startTimer(120)">120초</button>
+        <button onclick="addTimer(15)">+15초</button>
+        <button onclick="stopTimer()">정지</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="input-row">
+      <input id="quickInput" type="text" placeholder="예: 케이블 사레레 10 15 3 / 데드리프트 100 5 3" autocomplete="off" />
+      <button class="primary" onclick="saveInput()">저장</button>
+    </div>
+    <div class="preview" id="parsePreview">입력하면 부위와 표준 종목을 미리 보여줍니다.</div>
+    <div class="unknown-box" id="unknownBox">
+      <span class="sub">새 종목 부위 지정:</span>
+      <select id="customPart" style="width:auto;padding:6px 10px;font-size:0.82rem;">
+        <option value="어깨">어깨</option>
+        <option value="등">등</option>
+        <option value="가슴">가슴</option>
+        <option value="하체">하체</option>
+        <option value="팔">팔</option>
+        <option value="코어">코어</option>
+        <option value="유산소">유산소</option>
+      </select>
+      <button class="ok" onclick="learnCustomExercise()">사전에 저장</button>
+    </div>
+    <div class="chips">
+      <button class="chip" onclick="quickFill('케이블 사레레 10 15 3')">+ 케이블 사레레</button>
+      <button class="chip" onclick="quickFill('와이드 레그프레스 135 12 4')">+ 와이드 레그프레스</button>
+      <button class="chip" onclick="quickFill('벤트오버 사레레 12 15 3')">+ 벤트오버 사레레</button>
+      <button class="chip" onclick="quickFill('데드리프트 100 5 3')">+ 데드리프트</button>
+      <button class="chip" onclick="quickFill('트레드밀 인클라인 7 속도 6 25분')">+ 트레드밀</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong>종목별 최고 중량 / 시간 추세</strong>
+      <select id="chartExercise" style="width:auto;padding:5px 9px;font-size:0.82rem;" onchange="renderChart()"></select>
+    </div>
+    <canvas id="trendCanvas" width="660" height="180"></canvas>
+  </section>
+
+  <section class="card">
+    <strong>최근 기록</strong>
+    <div id="logList" style="margin-top:6px;"></div>
+  </section>
+
+  <script>
+    const STORAGE_KEY = "workout_memo_logs_v1";
+    const DICT_KEY = "workout_memo_dict_v1";
+
+    const DEFAULT_DICT = {
+      "케이블 사레레": ["어깨", "케이블 래터럴 레이즈"],
+      "케사레": ["어깨", "케이블 래터럴 레이즈"],
+      "사레레": ["어깨", "사이드 래터럴 레이즈"],
+      "벤트오버 사레레": ["어깨", "벤트오버 래터럴 레이즈"],
+      "리어 델트": ["어깨", "리어 델트 플라이"],
+      "페이스풀": ["어깨", "케이블 페이스 풀"],
+      "오버헤드프레스": ["어깨", "오버헤드 프레스"],
+      "밀프": ["어깨", "밀리터리 프레스"],
+      "덤벨 숄더프레스": ["어깨", "덤벨 숄더 프레스"],
+      "와이드 레그프레스": ["하체", "와이드 스탠스 레그프레스"],
+      "레그프레스": ["하체", "레그 프레스"],
+      "레그컬": ["하체", "레그 컬"],
+      "레그익스텐션": ["하체", "레그 익스텐션"],
+      "멀티힙": ["하체", "멀티 힙 머신"],
+      "스미스 카프레이즈": ["하체", "스미스 카프 레이즈"],
+      "고블릿 스쿼트": ["하체", "고블릿 스쿼트"],
+      "불가리안 스플릿 스쿼트": ["하체", "불가리안 스플릿 스쿼트"],
+      "스쿼트": ["하체", "바벨 백스쿼트"],
+      "런지": ["하체", "덤벨 런지"],
+      "데드리프트": ["등", "컨벤셔널 데드리프트"],
+      "루마니안 데드리프트": ["하체", "루마니안 데드리프트"],
+      "머신 로우": ["등", "머신 로우"],
+      "시티드 로우": ["등", "시티드 케이블 로우"],
+      "바벨 로우": ["등", "바벨 로우"],
+      "랫풀다운": ["등", "랫 풀다운"],
+      "풀업": ["등", "풀업"],
+      "인클라인 프레스": ["가슴", "인클라인 프레스"],
+      "벤치프레스": ["가슴", "바벨 벤치프레스"],
+      "체스트 프레스": ["가슴", "머신 체스트 프레스"],
+      "펙덱 플라이": ["가슴", "펙덱 플라이"],
+      "딥스": ["가슴", "딥스"],
+      "바벨 컬": ["팔", "바벨 컬"],
+      "덤벨 컬": ["팔", "덤벨 컬"],
+      "트라이셉스 푸시다운": ["팔", "케이블 푸시다운"],
+      "머신 크런치": ["코어", "어브도미널 크런치"],
+      "행잉 레그레이즈": ["코어", "행잉 레그 레이즈"],
+      "플랭크": ["코어", "플랭크"],
+      "트레드밀": ["유산소", "트레드밀"],
+      "스텝퍼": ["유산소", "스텝퍼"]
+    };
+
+    let logs = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let customDict = JSON.parse(localStorage.getItem(DICT_KEY) || "{}");
+    let timerSec = 0;
+    let timerId = null;
+
+    function getDict() { return { ...DEFAULT_DICT, ...customDict }; }
+
+    function parseInput(raw) {
+      const text = raw.trim();
+      if (!text) return null;
+      const dict = getDict();
+      const keys = Object.keys(dict).sort((a, b) => b.length - a.length);
+      let matchedKey = keys.find(k => text.toLowerCase().includes(k.toLowerCase()));
+      const nums = (text.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+      const isCardio = matchedKey && dict[matchedKey][0] === "유산소";
+
+      if (matchedKey) {
+        const [part, stdName] = dict[matchedKey];
+        if (isCardio) {
+          return {
+            raw: text, part, name: stdName, isCardio: true,
+            incline: nums[0] ?? null, speed: nums[1] ?? null, minutes: nums[2] ?? nums[0] ?? null,
+            weight: nums[2] ?? nums[0] ?? 0, reps: 1, sets: 1
+          };
+        }
+        return {
+          raw: text, part, name: stdName, isCardio: false,
+          weight: nums[0] ?? 0, reps: nums[1] ?? 10, sets: nums[2] ?? 1
+        };
+      }
+
+      const nameOnly = text.replace(/[\d.\s]+$/, "").trim() || text;
+      return {
+        raw: text, part: "미분류", name: nameOnly, isCardio: false,
+        weight: nums[0] ?? 0, reps: nums[1] ?? 10, sets: nums[2] ?? 1, unknown: true
+      };
+    }
+
+    const inputEl = document.getElementById("quickInput");
+    inputEl.addEventListener("input", () => {
+      const p = parseInput(inputEl.value);
+      const prev = document.getElementById("parsePreview");
+      const unk = document.getElementById("unknownBox");
+      if (!p) {
+        prev.textContent = "입력하면 부위와 표준 종목을 미리 보여줍니다.";
+        unk.classList.remove("show");
+        return;
+      }
+      if (p.isCardio) {
+        prev.textContent = `[${p.part}] ${p.name} · 인클라인 ${p.incline ?? "-"}% · 속도 ${p.speed ?? "-"}km/h · ${p.minutes ?? "-"}분`;
+      } else {
+        prev.textContent = `[${p.part}] ${p.name} · ${p.weight}kg × ${p.reps}회 × ${p.sets}세트`;
+      }
+      unk.classList.toggle("show", Boolean(p.unknown));
+    });
+
+    function quickFill(val) {
+      inputEl.value = val;
+      inputEl.dispatchEvent(new Event("input"));
+      saveInput();
+    }
+
+    function learnCustomExercise() {
+      const p = parseInput(inputEl.value);
+      if (!p) return;
+      const part = document.getElementById("customPart").value;
+      customDict[p.name] = [part, p.name];
+      localStorage.setItem(DICT_KEY, JSON.stringify(customDict));
+      document.getElementById("unknownBox").classList.remove("show");
+      inputEl.dispatchEvent(new Event("input"));
+    }
+
+    function saveInput() {
+      const p = parseInput(inputEl.value);
+      if (!p) return;
+      logs.unshift({ id: Date.now(), date: new Date().toISOString().slice(0, 10), ...p });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+      inputEl.value = "";
+      document.getElementById("parsePreview").textContent = "저장되었습니다!";
+      document.getElementById("unknownBox").classList.remove("show");
+      startTimer(90);
+      renderAll();
+    }
+
+    function addSet(id) {
+      const target = logs.find(x => x.id === id);
+      if (!target) return;
+      target.sets = (target.sets || 1) + 1;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+      startTimer(90);
+      renderAll();
+    }
+
+    function copyToInput(id) {
+      const target = logs.find(x => x.id === id);
+      if (!target) return;
+      inputEl.value = `${target.name} ${target.weight} ${target.reps} 1`;
+      inputEl.focus();
+      inputEl.dispatchEvent(new Event("input"));
+    }
+
+    function deleteLog(id) {
+      logs = logs.filter(x => x.id !== id);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+      renderAll();
+    }
+
+    function startTimer(sec) {
+      timerSec = sec;
+      clearInterval(timerId);
+      updateTimerLabel();
+      timerId = setInterval(() => {
+        timerSec--;
+        updateTimerLabel();
+        if (timerSec <= 0) {
+          clearInterval(timerId);
+          if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        }
+      }, 1000);
+    }
+    function addTimer(sec) { timerSec = Math.max(0, timerSec + sec); updateTimerLabel(); }
+    function stopTimer() { clearInterval(timerId); timerSec = 0; updateTimerLabel(); }
+    function updateTimerLabel() {
+      const m = String(Math.floor(timerSec / 60)).padStart(2, "0");
+      const s = String(timerSec % 60).padStart(2, "0");
+      document.getElementById("timerDisplay").textContent = `${m}:${s}`;
+    }
+
+    function renderAll() {
+      const list = document.getElementById("logList");
+      if (!logs.length) {
+        list.innerHTML = `<div class="meta">아직 기록이 없습니다. 위에서 줄임말을 입력해 보세요.</div>`;
+      } else {
+        list.innerHTML = logs.slice(0, 30).map(item => {
+          const detail = item.isCardio
+            ? `인클라인 ${item.incline ?? "-"}% · 속도 ${item.speed ?? "-"} · ${item.minutes ?? "-"}분`
+            : `${item.weight}kg × ${item.reps}회 × ${item.sets}세트`;
+          return `
+            <div class="log-item">
+              <div>
+                <div><span class="badge">${item.part}</span><strong>${item.name}</strong></div>
+                <div class="meta">${item.date} · ${detail}</div>
+              </div>
+              <div class="actions">
+                ${!item.isCardio ? `<button onclick="addSet(${item.id})">+1세트</button>` : ""}
+                <button onclick="copyToInput(${item.id})">복사</button>
+                <button onclick="deleteLog(${item.id})">삭제</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const select = document.getElementById("chartExercise");
+      const names = [...new Set(logs.map(x => x.name))];
+      const prevVal = select.value;
+      select.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join("");
+      if (names.includes(prevVal)) select.value = prevVal;
+      renderChart();
+    }
+
+    function renderChart() {
+      const canvas = document.getElementById("trendCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const name = document.getElementById("chartExercise").value;
+      const series = logs.filter(x => x.name === name).slice().reverse();
+      if (series.length < 2) {
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "14px sans-serif";
+        ctx.fillText("같은 종목을 2회 이상 기록하면 추세선이 표시됩니다.", 20, 95);
+        return;
+      }
+      const vals = series.map(x => x.isCardio ? (x.minutes || 1) : (x.weight || 1));
+      const max = Math.max(...vals);
+      const min = Math.min(...vals);
+      const span = max - min || 1;
+      const padX = 36, padY = 24;
+      const w = canvas.width - padX * 2;
+      const h = canvas.height - padY * 2;
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      vals.forEach((v, i) => {
+        const x = padX + (i / (vals.length - 1)) * w;
+        const y = padY + h - ((v - min) / span) * h;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "12px sans-serif";
+      vals.forEach((v, i) => {
+        const x = padX + (i / (vals.length - 1)) * w;
+        const y = padY + h - ((v - min) / span) * h;
+        ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillText(String(v), x - 8, y - 9);
+      });
+    }
+
+    function exportJson() {
+      const blob = new Blob([JSON.stringify({ logs, customDict }, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `workout-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJson(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (Array.isArray(data.logs)) {
+            logs = data.logs;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+          }
+          if (data.customDict && typeof data.customDict === "object") {
+            customDict = data.customDict;
+            localStorage.setItem(DICT_KEY, JSON.stringify(customDict));
+          }
+          renderAll();
+        } catch { alert("JSON 형식이 올바르지 않습니다."); }
+      };
+      reader.readAsText(file);
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
