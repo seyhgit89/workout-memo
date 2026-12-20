@@ -2,481 +2,775 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="운동메모" />
-  <meta name="theme-color" content="#0f172a" />
-  <title>운동메모 — 초간편 운동 기록 &amp; 추세</title>
+  <meta name="theme-color" content="#0b1120" />
+  <title>운동메모</title>
   <style>
     :root {
       --bg: #0b1120;
-      --card: #131c31;
-      --card-2: #1a2642;
+      --card: #111827;
+      --card-2: #1e293b;
+      --border: #263244;
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --accent-2: #22c55e;
-      --warn: #f59e0b;
-      --border: rgba(148, 163, 184, 0.18);
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
-      margin: 0;
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding: env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 28px);
-      max-width: 720px;
-      margin-inline: auto;
+      overscroll-behavior-y: none;
+    }
+    body {
+      padding: calc(env(safe-area-inset-top, 12px) + 12px) 14px calc(env(safe-area-inset-bottom, 20px) + 28px);
+      max-width: 540px; margin: 0 auto;
     }
     header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 14px 0 10px;
-    }
-    h1 { font-size: 1.2rem; margin: 0; font-weight: 700; }
-    .sub { font-size: 0.78rem; color: var(--muted); }
-    .toolbar { display: flex; gap: 6px; flex-wrap: wrap; }
-    button {
-      background: var(--card-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 11px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button.primary { background: var(--accent); color: #061322; border: none; }
-    button.ok { background: var(--accent-2); color: #052e16; border: none; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
+      display: flex; justify-content: space-between; align-items: center;
       margin-bottom: 12px;
     }
+    .title-wrap h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
+    .title-wrap p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .top-actions { display: flex; gap: 6px; }
+    button {
+      font-family: inherit; border: 1px solid var(--border);
+      background: var(--card-2); color: var(--text);
+      border-radius: 10px; padding: 8px 11px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: transform 0.06s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.97); opacity: 0.85; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 13px; margin-bottom: 12px;
+    }
+    .section-label {
+      font-size: 12px; font-weight: 700; color: var(--muted);
+      margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+    }
+
+    /* Date Bar */
+    .date-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 8px 10px; margin-bottom: 12px;
+    }
+    .date-nav-btn { padding: 7px 11px; font-size: 14px; background: var(--card-2); }
+    .date-center { display: flex; align-items: center; gap: 6px; flex: 1; justify-content: center; }
+    input[type="date"] {
+      background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 6px 10px; font-size: 14px; font-weight: 700;
+      font-family: inherit; color-scheme: dark;
+    }
+    .today-pill {
+      font-size: 12px; padding: 6px 9px; border-radius: 9px;
+      background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.4);
+      color: var(--accent);
+    }
+    .today-pill.is-today {
+      background: var(--card-2); border-color: var(--border); color: var(--muted);
+    }
+
+    /* Timer */
+    .timer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .timer-display {
+      font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums;
+      letter-spacing: -0.5px; color: var(--text);
+    }
+    .timer-display.running { color: var(--accent); }
+    .timer-display.done { color: var(--green); }
+    .timer-btns { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+    .timer-btns button { padding: 7px 9px; font-size: 12px; }
+
+    /* Input */
     .input-row { display: flex; gap: 8px; }
-    input, select {
-      width: 100%;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 13px;
-      font-size: 0.98rem;
-      outline: none;
+    input[type="text"] {
+      flex: 1; min-width: 0;
+      background: #090e1a; border: 1px solid var(--border);
+      color: var(--text); border-radius: 12px; padding: 11px 12px;
+      font-size: 15px; outline: none;
     }
-    input:focus { border-color: var(--accent); }
-    .preview {
-      margin-top: 8px;
-      font-size: 0.84rem;
-      color: var(--accent);
-      min-height: 20px;
+    input[type="text"]:focus { border-color: var(--accent); }
+    .save-btn {
+      background: var(--accent); color: #04131d; border: none;
+      font-weight: 800; padding: 0 15px; border-radius: 12px; font-size: 14px;
     }
-    .chips {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin-top: 10px;
+    .preview-box {
+      margin-top: 8px; font-size: 12px; color: var(--accent);
+      min-height: 18px; line-height: 1.4;
     }
+    .quick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
     .chip {
-      font-size: 0.76rem;
-      padding: 6px 9px;
-      border-radius: 999px;
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      color: var(--text);
+      font-size: 12px; padding: 6px 10px; border-radius: 999px;
+      background: var(--card-2); border: 1px solid var(--border); color: #e2e8f0;
     }
-    .timer-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
+
+    /* Chart & Numeric Trend */
+    .chart-header {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px;
     }
-    .timer-val { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .chart-controls { display: flex; gap: 6px; align-items: center; }
+    select {
+      background: var(--card-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 6px 9px; font-size: 12px; font-weight: 600;
+      max-width: 155px;
+    }
+    .metric-toggle {
+      font-size: 11px; padding: 6px 8px; border-radius: 9px;
+      background: #090e1a; color: var(--accent); border-color: rgba(56, 189, 248, 0.35);
+    }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 9px;
+    }
+    .kpi-box {
+      background: #090e1a; border: 1px solid var(--border); border-radius: 11px;
+      padding: 8px 9px;
+    }
+    .kpi-label { font-size: 10px; color: var(--muted); }
+    .kpi-val { font-size: 15px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .kpi-val.pos { color: var(--green); }
+    .kpi-val.neg { color: var(--red); }
+    .kpi-val.flat { color: var(--accent); }
+    .chart-area {
+      width: 100%; height: 132px; background: #090e1a;
+      border-radius: 12px; border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      padding: 6px; overflow: hidden;
+    }
+    .chart-empty { font-size: 12px; color: var(--muted); text-align: center; padding: 0 10px; }
+    .num-series {
+      display: flex; gap: 6px; overflow-x: auto; padding-top: 9px;
+      scrollbar-width: none;
+    }
+    .num-series::-webkit-scrollbar { display: none; }
+    .num-chip {
+      flex: 0 0 auto; background: #090e1a; border: 1px solid var(--border);
+      border-radius: 9px; padding: 5px 8px; font-size: 11px;
+      display: flex; flex-direction: column; gap: 1px;
+    }
+    .num-chip span { color: var(--muted); font-size: 10px; }
+    .num-chip strong { color: #f1f5f9; font-variant-numeric: tabular-nums; }
+
+    /* History & Date Grouping */
+    .mode-tabs {
+      display: flex; gap: 4px; background: #090e1a; padding: 3px;
+      border-radius: 10px; border: 1px solid var(--border);
+    }
+    .mode-tab {
+      border: none; background: transparent; color: var(--muted);
+      padding: 4px 9px; font-size: 11px; border-radius: 7px;
+    }
+    .mode-tab.active { background: var(--card-2); color: var(--accent); }
+    .summary-strip { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .stat-pill {
+      font-size: 12px; color: #cbd5e1; background: #090e1a;
+      border: 1px solid var(--border); border-radius: 9px; padding: 5px 9px;
+    }
+    .stat-pill strong { color: var(--accent); }
+    .date-group {
+      border: 1px solid var(--border); background: #0d1526;
+      border-radius: 13px; padding: 10px; margin-bottom: 10px;
+    }
+    .date-group:last-child { margin-bottom: 0; }
+    .date-group-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .date-group-title { font-size: 13px; font-weight: 800; color: #f1f5f9; }
+    .date-group-meta { font-size: 11px; color: var(--muted); }
     .log-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 0;
-      border-bottom: 1px solid var(--border);
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 11px; padding: 9px 10px; margin-bottom: 7px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
-    .log-item:last-child { border-bottom: none; }
-    .badge {
-      display: inline-block;
-      font-size: 0.72rem;
-      padding: 2px 7px;
-      border-radius: 6px;
-      background: rgba(56, 189, 248, 0.16);
-      color: var(--accent);
-      margin-right: 6px;
+    .log-item:last-child { margin-bottom: 0; }
+    .log-main { min-width: 0; flex: 1; }
+    .log-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .part-badge {
+      font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+      background: rgba(56, 189, 248, 0.15); color: var(--accent);
     }
-    .meta { font-size: 0.84rem; color: var(--muted); margin-top: 3px; }
-    .actions { display: flex; gap: 5px; shrink: 0; }
-    canvas { width: 100%; height: 180px; display: block; }
-    .unknown-box {
-      margin-top: 8px;
-      display: none;
-      gap: 6px;
-      align-items: center;
-      flex-wrap: wrap;
+    .ex-name { font-size: 14px; font-weight: 700; }
+    .log-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .log-actions { display: flex; gap: 5px; flex-shrink: 0; }
+    .btn-plus {
+      background: rgba(52, 211, 153, 0.15); border-color: rgba(52, 211, 153, 0.35);
+      color: var(--green); padding: 6px 9px; font-size: 12px;
     }
-    .unknown-box.show { display: flex; }
+    .btn-del {
+      background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.3);
+      color: var(--red); padding: 6px 8px; font-size: 12px;
+    }
+    .empty-msg { text-align: center; color: var(--muted); font-size: 13px; padding: 18px 8px; }
   </style>
 </head>
 <body>
   <header>
-    <div>
+    <div class="title-wrap">
       <h1>운동메모</h1>
-      <div class="sub">줄임말 자동 분류 · 세트 타이머 · 추세</div>
+      <p>날짜별 기록 · 최근 추세 그래프 · 세트 타이머</p>
     </div>
-    <div class="toolbar">
-      <button onclick="exportJson()">백업</button>
-      <button onclick="document.getElementById('importFile').click()">복원</button>
-      <input id="importFile" type="file" accept=".json" style="display:none" onchange="importJson(event)" />
+    <div class="top-actions">
+      <button type="button" id="btnExport">백업</button>
+      <button type="button" id="btnImport">복원</button>
+      <input type="file" id="fileInput" accept=".json" style="display:none" />
     </div>
   </header>
 
-  <section class="card">
-    <div class="timer-bar">
-      <div>
-        <div class="sub">휴식 타이머</div>
-        <div class="timer-val" id="timerDisplay">00:00</div>
-      </div>
-      <div class="toolbar">
-        <button onclick="startTimer(60)">60초</button>
-        <button onclick="startTimer(90)">90초</button>
-        <button onclick="startTimer(120)">120초</button>
-        <button onclick="addTimer(15)">+15초</button>
-        <button onclick="stopTimer()">정지</button>
+  <!-- Date Selector Bar -->
+  <div class="date-bar">
+    <button type="button" class="date-nav-btn" id="btnPrevDate" aria-label="이전 날짜">◀</button>
+    <div class="date-center">
+      <input type="date" id="datePicker" />
+      <button type="button" class="today-pill" id="btnToday">오늘</button>
+    </div>
+    <button type="button" class="date-nav-btn" id="btnNextDate" aria-label="다음 날짜">▶</button>
+  </div>
+
+  <!-- Rest Timer -->
+  <div class="card">
+    <div class="section-label"><span>휴식 타이머</span><span id="timerStatus">대기 중</span></div>
+    <div class="timer-row">
+      <div class="timer-display" id="timerDisplay">00:00</div>
+      <div class="timer-btns">
+        <button type="button" data-sec="60">60초</button>
+        <button type="button" data-sec="90">90초</button>
+        <button type="button" data-sec="120">120초</button>
+        <button type="button" id="btnAdd15">+15초</button>
+        <button type="button" id="btnStopTimer">정지</button>
       </div>
     </div>
-  </section>
+  </div>
 
-  <section class="card">
+  <!-- Quick Input -->
+  <div class="card">
     <div class="input-row">
-      <input id="quickInput" type="text" placeholder="예: 케이블 사레레 10 15 3 / 데드리프트 100 5 3" autocomplete="off" />
-      <button class="primary" onclick="saveInput()">저장</button>
+      <input type="text" id="memoInput" placeholder="예: 케이블 사레레 10 15 3 / 트레드밀 25분 7% 6" autocomplete="off" />
+      <button type="button" class="save-btn" id="btnSave">저장</button>
     </div>
-    <div class="preview" id="parsePreview">입력하면 부위와 표준 종목을 미리 보여줍니다.</div>
-    <div class="unknown-box" id="unknownBox">
-      <span class="sub">새 종목 부위 지정:</span>
-      <select id="customPart" style="width:auto;padding:6px 10px;font-size:0.82rem;">
-        <option value="어깨">어깨</option>
-        <option value="등">등</option>
-        <option value="가슴">가슴</option>
-        <option value="하체">하체</option>
-        <option value="팔">팔</option>
-        <option value="코어">코어</option>
-        <option value="유산소">유산소</option>
-      </select>
-      <button class="ok" onclick="learnCustomExercise()">사전에 저장</button>
+    <div class="preview-box" id="previewBox">입력하면 부위와 표준 종목을 미리 보여줍니다.</div>
+    <div class="quick-chips">
+      <button type="button" class="chip" data-preset="케이블 사레레 10 15 3">+ 케이블 사레레</button>
+      <button type="button" class="chip" data-preset="와이드 레그프레스 135 12 4">+ 와이드 레그프레스</button>
+      <button type="button" class="chip" data-preset="덤벨 숄더프레스 16 12 4">+ 덤벨 숄더프레스</button>
+      <button type="button" class="chip" data-preset="머신 로우 50 12 4">+ 머신 로우</button>
+      <button type="button" class="chip" data-preset="트레드밀 25분 7% 6">+ 트레드밀</button>
     </div>
-    <div class="chips">
-      <button class="chip" onclick="quickFill('케이블 사레레 10 15 3')">+ 케이블 사레레</button>
-      <button class="chip" onclick="quickFill('와이드 레그프레스 135 12 4')">+ 와이드 레그프레스</button>
-      <button class="chip" onclick="quickFill('벤트오버 사레레 12 15 3')">+ 벤트오버 사레레</button>
-      <button class="chip" onclick="quickFill('데드리프트 100 5 3')">+ 데드리프트</button>
-      <button class="chip" onclick="quickFill('트레드밀 인클라인 7 속도 6 25분')">+ 트레드밀</button>
-    </div>
-  </section>
+  </div>
 
-  <section class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <strong>종목별 최고 중량 / 시간 추세</strong>
-      <select id="chartExercise" style="width:auto;padding:5px 9px;font-size:0.82rem;" onchange="renderChart()"></select>
+  <!-- Trend Chart + Numeric Summary -->
+  <div class="card">
+    <div class="chart-header">
+      <span class="section-label" style="margin:0">최근 추세</span>
+      <div class="chart-controls">
+        <select id="chartSelect"></select>
+        <button type="button" class="metric-toggle" id="btnMetric">최고중량</button>
+      </div>
     </div>
-    <canvas id="trendCanvas" width="660" height="180"></canvas>
-  </section>
+    <div class="kpi-grid" id="kpiGrid"></div>
+    <div class="chart-area" id="chartArea">
+      <div class="chart-empty">운동을 입력하면 추세 그래프와 숫자가 표시됩니다.</div>
+    </div>
+    <div class="num-series" id="numSeries"></div>
+  </div>
 
-  <section class="card">
-    <strong>최근 기록</strong>
-    <div id="logList" style="margin-top:6px;"></div>
-  </section>
+  <!-- Date-based History -->
+  <div class="card">
+    <div class="section-label">
+      <span>운동 기록</span>
+      <div class="mode-tabs">
+        <button type="button" class="mode-tab active" id="tabSelectedDate">선택 날짜만</button>
+        <button type="button" class="mode-tab" id="tabAllDates">날짜별 전체</button>
+      </div>
+    </div>
+    <div class="summary-strip" id="summaryStrip"></div>
+    <div id="logList"></div>
+  </div>
 
   <script>
-    const STORAGE_KEY = "workout_memo_logs_v1";
-    const DICT_KEY = "workout_memo_dict_v1";
+    const STORAGE_KEY = 'workout_memo_logs_v1';
 
-    const DEFAULT_DICT = {
-      "케이블 사레레": ["어깨", "케이블 래터럴 레이즈"],
-      "케사레": ["어깨", "케이블 래터럴 레이즈"],
-      "사레레": ["어깨", "사이드 래터럴 레이즈"],
-      "벤트오버 사레레": ["어깨", "벤트오버 래터럴 레이즈"],
-      "리어 델트": ["어깨", "리어 델트 플라이"],
-      "페이스풀": ["어깨", "케이블 페이스 풀"],
-      "오버헤드프레스": ["어깨", "오버헤드 프레스"],
-      "밀프": ["어깨", "밀리터리 프레스"],
-      "덤벨 숄더프레스": ["어깨", "덤벨 숄더 프레스"],
-      "와이드 레그프레스": ["하체", "와이드 스탠스 레그프레스"],
-      "레그프레스": ["하체", "레그 프레스"],
-      "레그컬": ["하체", "레그 컬"],
-      "레그익스텐션": ["하체", "레그 익스텐션"],
-      "멀티힙": ["하체", "멀티 힙 머신"],
-      "스미스 카프레이즈": ["하체", "스미스 카프 레이즈"],
-      "고블릿 스쿼트": ["하체", "고블릿 스쿼트"],
-      "불가리안 스플릿 스쿼트": ["하체", "불가리안 스플릿 스쿼트"],
-      "스쿼트": ["하체", "바벨 백스쿼트"],
-      "런지": ["하체", "덤벨 런지"],
-      "데드리프트": ["등", "컨벤셔널 데드리프트"],
-      "루마니안 데드리프트": ["하체", "루마니안 데드리프트"],
-      "머신 로우": ["등", "머신 로우"],
-      "시티드 로우": ["등", "시티드 케이블 로우"],
-      "바벨 로우": ["등", "바벨 로우"],
-      "랫풀다운": ["등", "랫 풀다운"],
-      "풀업": ["등", "풀업"],
-      "인클라인 프레스": ["가슴", "인클라인 프레스"],
-      "벤치프레스": ["가슴", "바벨 벤치프레스"],
-      "체스트 프레스": ["가슴", "머신 체스트 프레스"],
-      "펙덱 플라이": ["가슴", "펙덱 플라이"],
-      "딥스": ["가슴", "딥스"],
-      "바벨 컬": ["팔", "바벨 컬"],
-      "덤벨 컬": ["팔", "덤벨 컬"],
-      "트라이셉스 푸시다운": ["팔", "케이블 푸시다운"],
-      "머신 크런치": ["코어", "어브도미널 크런치"],
-      "행잉 레그레이즈": ["코어", "행잉 레그 레이즈"],
-      "플랭크": ["코어", "플랭크"],
-      "트레드밀": ["유산소", "트레드밀"],
-      "스텝퍼": ["유산소", "스텝퍼"]
-    };
+    const DICT = [
+      { keys: ['케이블사레레', '케이블사이드', '케사레'], part: '어깨', name: '케이블 레터럴 레이즈' },
+      { keys: ['사레레', '사이드레터럴', '레터럴레이즈'], part: '어깨', name: '덤벨 레터럴 레이즈' },
+      { keys: ['벤트오버사레레', '리어델트', '후면어깨'], part: '어깨', name: '케이블 리어 델트' },
+      { keys: ['페이스풀'], part: '어깨', name: '케이블 페이스 풀' },
+      { keys: ['덤벨숄프', '덤벨숄더', '숄프', '숄더프레스'], part: '어깨', name: '덤벨 숄더 프레스' },
+      { keys: ['머신숄프', '머신숄더'], part: '어깨', name: '머신 숄더 프레스' },
+      { keys: ['와이드레그프레스', '와이드레프'], part: '하체', name: '와이드 레그 프레스' },
+      { keys: ['레그프레스', '레프'], part: '하체', name: '레그 프레스' },
+      { keys: ['레그컬'], part: '하체', name: '레그 컬' },
+      { keys: ['레그익스텐션', '레익'], part: '하체', name: '레그 익스텐션' },
+      { keys: ['멀티힙'], part: '하체', name: '멀티 힙' },
+      { keys: ['카프레이즈', '스미스카프'], part: '하체', name: '스미스 카프 레이즈' },
+      { keys: ['고블릿', '고블릿스쿼트'], part: '하체', name: '고블릿 스쿼트' },
+      { keys: ['불가리안', '스플릿스쿼트'], part: '하체', name: '불가리안 스플릿 스쿼트' },
+      { keys: ['스쿼트', '스퀏'], part: '하체', name: '스쿼트' },
+      { keys: ['인클라인', '인클벤치', '인클프레스'], part: '가슴', name: '인클라인 프레스' },
+      { keys: ['체스트프레스', '머신체스트', '벤치', '벤치프레스'], part: '가슴', name: '머신 체스트 프레스' },
+      { keys: ['펙덱', '플라이'], part: '가슴', name: '펙 덱 플라이' },
+      { keys: ['머신로우', '시티드로우', '로우'], part: '등', name: '머신 로우' },
+      { keys: ['랫풀', '랫풀다운'], part: '등', name: '랫 풀다운' },
+      { keys: ['풀업', '턱걸이'], part: '등', name: '풀업' },
+      { keys: ['머신크런치', '크런치', '복근'], part: '코어', name: '머신 크런치' },
+      { keys: ['트레드밀', '런닝머신', '러닝', '인클라인걷기'], part: '유산소', name: '인클라인 트레드밀' },
+      { keys: ['스텝퍼', '천국의계단'], part: '유산소', name: '스텝퍼' },
+      { keys: ['사이클', '자전거'], part: '유산소', name: '실내 사이클' }
+    ];
 
-    let logs = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    let customDict = JSON.parse(localStorage.getItem(DICT_KEY) || "{}");
-    let timerSec = 0;
-    let timerId = null;
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
 
-    function getDict() { return { ...DEFAULT_DICT, ...customDict }; }
+    function shiftDateStr(dateStr, deltaDays) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + deltaDays);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatDateKorean(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const days = ['일', '월', '화', '수', '목', '금', '토'];
+      const today = getTodayStr();
+      const tag = dateStr === today ? ' · 오늘' : (dateStr === shiftDateStr(today, -1) ? ' · 어제' : '');
+      return `${y}.${String(m).padStart(2, '0')}.${String(d).padStart(2, '0')} (${days[dt.getDay()]})${tag}`;
+    }
+
+    let selectedDate = getTodayStr();
+    let viewMode = 'selected';
+    let metricMode = 'weight'; // 'weight' | 'volume'
+    let preferredChartName = '';
+
+    function loadLogs() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        return Array.isArray(raw) ? raw : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLogs(logs) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+    }
 
     function parseInput(raw) {
       const text = raw.trim();
       if (!text) return null;
-      const dict = getDict();
-      const keys = Object.keys(dict).sort((a, b) => b.length - a.length);
-      let matchedKey = keys.find(k => text.toLowerCase().includes(k.toLowerCase()));
-      const nums = (text.match(/\d+(?:\.\d+)?/g) || []).map(Number);
-      const isCardio = matchedKey && dict[matchedKey][0] === "유산소";
+      const compact = text.replace(/\s+/g, '').toLowerCase();
 
-      if (matchedKey) {
-        const [part, stdName] = dict[matchedKey];
-        if (isCardio) {
-          return {
-            raw: text, part, name: stdName, isCardio: true,
-            incline: nums[0] ?? null, speed: nums[1] ?? null, minutes: nums[2] ?? nums[0] ?? null,
-            weight: nums[2] ?? nums[0] ?? 0, reps: 1, sets: 1
-          };
+      let matched = null;
+      for (const item of DICT) {
+        if (item.keys.some(k => compact.includes(k))) {
+          matched = item;
+          break;
         }
+      }
+
+      const namePart = text.replace(/[\d.]+.*$/, '').trim() || text.split(/\s+/)[0];
+      const part = matched ? matched.part : '기타';
+      const name = matched ? matched.name : namePart;
+
+      const minMatch = text.match(/(\d+(?:\.\d+)?)\s*분/);
+      const isCardio = part === '유산소' || Boolean(minMatch);
+
+      if (isCardio) {
+        const nums = (text.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+        const minutes = minMatch ? Number(minMatch[1]) : (nums[0] || 20);
+        const extra = text.replace(namePart, '').trim();
         return {
-          raw: text, part, name: stdName, isCardio: false,
-          weight: nums[0] ?? 0, reps: nums[1] ?? 10, sets: nums[2] ?? 1
+          part: part === '기타' ? '유산소' : part,
+          name,
+          isCardio: true,
+          minutes,
+          weight: 0,
+          reps: 0,
+          sets: 1,
+          note: extra || `${minutes}분`
         };
       }
 
-      const nameOnly = text.replace(/[\d.\s]+$/, "").trim() || text;
-      return {
-        raw: text, part: "미분류", name: nameOnly, isCardio: false,
-        weight: nums[0] ?? 0, reps: nums[1] ?? 10, sets: nums[2] ?? 1, unknown: true
-      };
+      const nums = (text.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+      const weight = nums[0] ?? 0;
+      const reps = nums[1] ?? 10;
+      const sets = nums[2] ?? 1;
+
+      return { part, name, isCardio: false, minutes: 0, weight, reps, sets, note: '' };
     }
 
-    const inputEl = document.getElementById("quickInput");
-    inputEl.addEventListener("input", () => {
-      const p = parseInput(inputEl.value);
-      const prev = document.getElementById("parsePreview");
-      const unk = document.getElementById("unknownBox");
-      if (!p) {
-        prev.textContent = "입력하면 부위와 표준 종목을 미리 보여줍니다.";
-        unk.classList.remove("show");
-        return;
-      }
-      if (p.isCardio) {
-        prev.textContent = `[${p.part}] ${p.name} · 인클라인 ${p.incline ?? "-"}% · 속도 ${p.speed ?? "-"}km/h · ${p.minutes ?? "-"}분`;
-      } else {
-        prev.textContent = `[${p.part}] ${p.name} · ${p.weight}kg × ${p.reps}회 × ${p.sets}세트`;
-      }
-      unk.classList.toggle("show", Boolean(p.unknown));
+    function formatDetail(item) {
+      if (item.isCardio) return item.note || `${item.minutes}분`;
+      return `${item.weight}kg × ${item.reps}회 × ${item.sets}세트`;
+    }
+
+    const datePicker = document.getElementById('datePicker');
+    const btnToday = document.getElementById('btnToday');
+    const memoInput = document.getElementById('memoInput');
+    const previewBox = document.getElementById('previewBox');
+    const logList = document.getElementById('logList');
+    const summaryStrip = document.getElementById('summaryStrip');
+    const chartSelect = document.getElementById('chartSelect');
+    const btnMetric = document.getElementById('btnMetric');
+    const kpiGrid = document.getElementById('kpiGrid');
+    const chartArea = document.getElementById('chartArea');
+    const numSeries = document.getElementById('numSeries');
+    const tabSelectedDate = document.getElementById('tabSelectedDate');
+    const tabAllDates = document.getElementById('tabAllDates');
+
+    function syncDateUI() {
+      datePicker.value = selectedDate;
+      const isToday = selectedDate === getTodayStr();
+      btnToday.classList.toggle('is-today', isToday);
+      btnToday.textContent = isToday ? '오늘' : '오늘로';
+    }
+
+    document.getElementById('btnPrevDate').addEventListener('click', () => {
+      selectedDate = shiftDateStr(selectedDate, -1);
+      syncDateUI(); renderAll();
+    });
+    document.getElementById('btnNextDate').addEventListener('click', () => {
+      selectedDate = shiftDateStr(selectedDate, 1);
+      syncDateUI(); renderAll();
+    });
+    btnToday.addEventListener('click', () => {
+      selectedDate = getTodayStr();
+      syncDateUI(); renderAll();
+    });
+    datePicker.addEventListener('change', () => {
+      if (datePicker.value) { selectedDate = datePicker.value; syncDateUI(); renderAll(); }
     });
 
-    function quickFill(val) {
-      inputEl.value = val;
-      inputEl.dispatchEvent(new Event("input"));
-      saveInput();
-    }
+    tabSelectedDate.addEventListener('click', () => {
+      viewMode = 'selected';
+      tabSelectedDate.classList.add('active'); tabAllDates.classList.remove('active');
+      renderLogs();
+    });
+    tabAllDates.addEventListener('click', () => {
+      viewMode = 'all';
+      tabAllDates.classList.add('active'); tabSelectedDate.classList.remove('active');
+      renderLogs();
+    });
 
-    function learnCustomExercise() {
-      const p = parseInput(inputEl.value);
-      if (!p) return;
-      const part = document.getElementById("customPart").value;
-      customDict[p.name] = [part, p.name];
-      localStorage.setItem(DICT_KEY, JSON.stringify(customDict));
-      document.getElementById("unknownBox").classList.remove("show");
-      inputEl.dispatchEvent(new Event("input"));
-    }
+    btnMetric.addEventListener('click', () => {
+      metricMode = metricMode === 'weight' ? 'volume' : 'weight';
+      btnMetric.textContent = metricMode === 'weight' ? '최고중량' : '총볼륨';
+      renderChart();
+    });
 
-    function saveInput() {
-      const p = parseInput(inputEl.value);
-      if (!p) return;
-      logs.unshift({ id: Date.now(), date: new Date().toISOString().slice(0, 10), ...p });
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
-      inputEl.value = "";
-      document.getElementById("parsePreview").textContent = "저장되었습니다!";
-      document.getElementById("unknownBox").classList.remove("show");
-      startTimer(90);
+    memoInput.addEventListener('input', () => {
+      const parsed = parseInput(memoInput.value);
+      if (!parsed) {
+        previewBox.textContent = '입력하면 부위와 표준 종목을 미리 보여줍니다.';
+        return;
+      }
+      previewBox.textContent = `[${selectedDate}] [${parsed.part}] ${parsed.name} — ${formatDetail(parsed)}`;
+    });
+
+    function addEntry(rawText) {
+      const parsed = parseInput(rawText);
+      if (!parsed) return;
+      const logs = loadLogs();
+      logs.unshift({ id: Date.now() + Math.random(), date: selectedDate, ...parsed });
+      saveLogs(logs);
+      preferredChartName = parsed.name;
+      memoInput.value = '';
+      previewBox.textContent = `${formatDateKorean(selectedDate)}에 저장되었습니다.`;
       renderAll();
     }
 
-    function addSet(id) {
-      const target = logs.find(x => x.id === id);
-      if (!target) return;
-      target.sets = (target.sets || 1) + 1;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
-      startTimer(90);
-      renderAll();
+    document.getElementById('btnSave').addEventListener('click', () => addEntry(memoInput.value));
+    memoInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') addEntry(memoInput.value); });
+
+    document.querySelectorAll('.chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        memoInput.value = btn.dataset.preset;
+        memoInput.dispatchEvent(new Event('input'));
+        memoInput.focus();
+      });
+    });
+
+    function createLogRow(item) {
+      const row = document.createElement('div');
+      row.className = 'log-item';
+      row.innerHTML = `
+        <div class="log-main">
+          <div class="log-top">
+            <span class="part-badge">${item.part}</span>
+            <span class="ex-name">${item.name}</span>
+          </div>
+          <div class="log-sub">${formatDetail(item)}</div>
+        </div>
+        <div class="log-actions">
+          ${item.isCardio ? '' : `<button type="button" class="btn-plus" data-id="${item.id}" data-name="${item.name}">+1세트</button>`}
+          <button type="button" class="btn-del" data-del="${item.id}">삭제</button>
+        </div>
+      `;
+      return row;
     }
 
-    function copyToInput(id) {
-      const target = logs.find(x => x.id === id);
-      if (!target) return;
-      inputEl.value = `${target.name} ${target.weight} ${target.reps} 1`;
-      inputEl.focus();
-      inputEl.dispatchEvent(new Event("input"));
+    function renderSummary(items) {
+      if (!items.length) { summaryStrip.innerHTML = ''; return; }
+      const totalSets = items.reduce((acc, cur) => acc + (cur.isCardio ? 0 : (cur.sets || 1)), 0);
+      const totalVolume = items.reduce((acc, cur) => acc + (cur.isCardio ? 0 : (cur.weight * cur.reps * cur.sets)), 0);
+      const totalCardio = items.reduce((acc, cur) => acc + (cur.isCardio ? (cur.minutes || 0) : 0), 0);
+      const parts = [...new Set(items.map(i => i.part))].join(' · ');
+
+      summaryStrip.innerHTML = `
+        <div class="stat-pill">부위 <strong>${parts}</strong></div>
+        <div class="stat-pill">총 <strong>${totalSets}세트</strong></div>
+        ${totalVolume > 0 ? `<div class="stat-pill">볼륨 <strong>${Math.round(totalVolume).toLocaleString()}kg</strong></div>` : ''}
+        ${totalCardio > 0 ? `<div class="stat-pill">유산소 <strong>${totalCardio}분</strong></div>` : ''}
+      `;
     }
 
-    function deleteLog(id) {
-      logs = logs.filter(x => x.id !== id);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+    function renderLogs() {
+      const logs = loadLogs();
+      logList.innerHTML = '';
+
+      if (viewMode === 'selected') {
+        const dayLogs = logs.filter(l => (l.date || getTodayStr()) === selectedDate);
+        renderSummary(dayLogs);
+        if (!dayLogs.length) {
+          logList.innerHTML = `<div class="empty-msg">${formatDateKorean(selectedDate)}에 기록된 운동이 없습니다.</div>`;
+          return;
+        }
+        dayLogs.forEach(item => logList.appendChild(createLogRow(item)));
+      } else {
+        renderSummary(logs);
+        if (!logs.length) {
+          logList.innerHTML = '<div class="empty-msg">아직 저장된 운동 기록이 없습니다.</div>';
+          return;
+        }
+        const groups = {};
+        logs.forEach(item => {
+          const d = item.date || getTodayStr();
+          if (!groups[d]) groups[d] = [];
+          groups[d].push(item);
+        });
+        Object.keys(groups).sort((a, b) => b.localeCompare(a)).forEach(d => {
+          const items = groups[d];
+          const sets = items.reduce((s, x) => s + (x.isCardio ? 0 : (x.sets || 1)), 0);
+          const groupEl = document.createElement('div');
+          groupEl.className = 'date-group';
+          groupEl.innerHTML = `
+            <div class="date-group-head">
+              <span class="date-group-title">${formatDateKorean(d)}</span>
+              <span class="date-group-meta">${items.length}종목 · ${sets}세트</span>
+            </div>
+          `;
+          items.forEach(item => groupEl.appendChild(createLogRow(item)));
+          groupEl.querySelector('.date-group-head').addEventListener('click', () => {
+            selectedDate = d; viewMode = 'selected';
+            tabSelectedDate.classList.add('active'); tabAllDates.classList.remove('active');
+            syncDateUI(); renderLogs();
+          });
+          logList.appendChild(groupEl);
+        });
+      }
+    }
+
+    logList.addEventListener('click', (e) => {
+      const plusId = e.target.dataset.id;
+      const delId = e.target.dataset.del;
+      if (!plusId && !delId) return;
+
+      let logs = loadLogs();
+      if (plusId) {
+        const target = logs.find(item => String(item.id) === plusId);
+        if (target) preferredChartName = target.name;
+        logs = logs.map(item => String(item.id) === plusId ? { ...item, sets: (item.sets || 1) + 1 } : item);
+        startTimer(90);
+      } else if (delId) {
+        logs = logs.filter(item => String(item.id) !== delId);
+      }
+      saveLogs(logs);
       renderAll();
+    });
+
+    function renderChart() {
+      const logs = loadLogs();
+      const names = [...new Set(logs.map(l => l.name))];
+      const prev = preferredChartName || chartSelect.value;
+      chartSelect.innerHTML = '';
+
+      if (!names.length) {
+        kpiGrid.innerHTML = '';
+        numSeries.innerHTML = '';
+        chartArea.innerHTML = '<div class="chart-empty">운동을 입력하면 추세 그래프와 숫자가 표시됩니다.</div>';
+        return;
+      }
+
+      names.forEach(n => {
+        const opt = document.createElement('option');
+        opt.value = n; opt.textContent = n;
+        chartSelect.appendChild(opt);
+      });
+      if (names.includes(prev)) chartSelect.value = prev;
+      preferredChartName = '';
+
+      const target = chartSelect.value;
+      const matching = logs.filter(l => l.name === target);
+      const isCardio = matching.every(l => l.isCardio);
+      const unit = isCardio ? '분' : 'kg';
+
+      btnMetric.style.display = isCardio ? 'none' : 'inline-block';
+
+      const byDate = {};
+      matching.forEach(l => {
+        const d = l.date || getTodayStr();
+        const val = isCardio
+          ? (l.minutes || 0)
+          : (metricMode === 'volume' ? (l.weight * l.reps * (l.sets || 1)) : (l.weight || 0));
+        byDate[d] = (byDate[d] || 0) + val;
+      });
+
+      const points = Object.keys(byDate).sort().slice(-8).map(d => ({
+        date: d,
+        val: Math.round(byDate[d] * 10) / 10
+      }));
+
+      const vals = points.map(p => p.val);
+      const best = Math.max(...vals);
+      const latest = vals[vals.length - 1];
+      const prevVal = vals.length >= 2 ? vals[vals.length - 2] : null;
+      const delta = prevVal !== null ? Math.round((latest - prevVal) * 10) / 10 : null;
+
+      const deltaText = delta === null ? '-' : (delta > 0 ? `+${delta}${unit}` : `${delta}${unit}`);
+      const deltaClass = delta === null ? 'flat' : (delta > 0 ? 'pos' : (delta < 0 ? 'neg' : 'flat'));
+
+      kpiGrid.innerHTML = `
+        <div class="kpi-box"><div class="kpi-label">최고 기록</div><div class="kpi-val">${best}${unit}</div></div>
+        <div class="kpi-box"><div class="kpi-label">최근 기록</div><div class="kpi-val flat">${latest}${unit}</div></div>
+        <div class="kpi-box"><div class="kpi-label">전회 대비</div><div class="kpi-val ${deltaClass}">${deltaText}</div></div>
+      `;
+
+      numSeries.innerHTML = points.map(p => `
+        <div class="num-chip"><span>${p.date.slice(5)}</span><strong>${p.val}${unit}</strong></div>
+      `).join('');
+
+      if (points.length < 2) {
+        chartArea.innerHTML = `<div class="chart-empty">${target}: <strong>${latest}${unit}</strong> 기록됨 — 다른 날짜에 1회 더 추가하면 추세선이 이어집니다.</div>`;
+        return;
+      }
+
+      const w = 340, h = 114, padX = 24, padY = 20;
+      const minV = Math.min(...vals);
+      const maxV = Math.max(...vals);
+      const span = maxV - minV || 1;
+
+      const coords = points.map((p, idx) => {
+        const x = padX + (idx / (points.length - 1)) * (w - padX * 2);
+        const y = h - padY - ((p.val - minV) / span) * (h - padY * 2);
+        return { ...p, x, y };
+      });
+
+      const poly = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+      const area = `${coords[0].x.toFixed(1)},${(h - padY + 4).toFixed(1)} ${poly} ${coords[coords.length - 1].x.toFixed(1)},${(h - padY + 4).toFixed(1)}`;
+      const dots = coords.map(c => `
+        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.8" fill="#38bdf8" stroke="#090e1a" stroke-width="1.5" />
+        <text x="${c.x.toFixed(1)}" y="${(c.y - 7).toFixed(1)}" fill="#e2e8f0" font-size="9.5" font-weight="700" text-anchor="middle">${c.val}</text>
+        <text x="${c.x.toFixed(1)}" y="${h - 4}" fill="#64748b" font-size="8.5" text-anchor="middle">${c.date.slice(5)}</text>
+      `).join('');
+
+      chartArea.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" width="100%" height="100%">
+          <defs>
+            <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32" />
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.0" />
+            </linearGradient>
+          </defs>
+          <polygon points="${area}" fill="url(#trendGrad)" />
+          <polyline fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
+          ${dots}
+        </svg>
+      `;
+    }
+
+    chartSelect.addEventListener('change', () => {
+      preferredChartName = chartSelect.value;
+      renderChart();
+    });
+
+    // Rest Timer
+    let timerEnd = 0;
+    let timerIv = null;
+    const timerDisplay = document.getElementById('timerDisplay');
+    const timerStatus = document.getElementById('timerStatus');
+
+    function updateTimerUI() {
+      const rem = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
+      const m = String(Math.floor(rem / 60)).padStart(2, '0');
+      const s = String(rem % 60).padStart(2, '0');
+      timerDisplay.textContent = `${m}:${s}`;
+      if (rem <= 0 && timerIv) {
+        clearInterval(timerIv); timerIv = null;
+        timerDisplay.className = 'timer-display done';
+        timerStatus.textContent = '휴식 완료!';
+        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      }
     }
 
     function startTimer(sec) {
-      timerSec = sec;
-      clearInterval(timerId);
-      updateTimerLabel();
-      timerId = setInterval(() => {
-        timerSec--;
-        updateTimerLabel();
-        if (timerSec <= 0) {
-          clearInterval(timerId);
-          if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-        }
-      }, 1000);
-    }
-    function addTimer(sec) { timerSec = Math.max(0, timerSec + sec); updateTimerLabel(); }
-    function stopTimer() { clearInterval(timerId); timerSec = 0; updateTimerLabel(); }
-    function updateTimerLabel() {
-      const m = String(Math.floor(timerSec / 60)).padStart(2, "0");
-      const s = String(timerSec % 60).padStart(2, "0");
-      document.getElementById("timerDisplay").textContent = `${m}:${s}`;
+      timerEnd = Date.now() + sec * 1000;
+      timerDisplay.className = 'timer-display running';
+      timerStatus.textContent = '휴식 중';
+      if (timerIv) clearInterval(timerIv);
+      updateTimerUI();
+      timerIv = setInterval(updateTimerUI, 250);
     }
 
-    function renderAll() {
-      const list = document.getElementById("logList");
-      if (!logs.length) {
-        list.innerHTML = `<div class="meta">아직 기록이 없습니다. 위에서 줄임말을 입력해 보세요.</div>`;
-      } else {
-        list.innerHTML = logs.slice(0, 30).map(item => {
-          const detail = item.isCardio
-            ? `인클라인 ${item.incline ?? "-"}% · 속도 ${item.speed ?? "-"} · ${item.minutes ?? "-"}분`
-            : `${item.weight}kg × ${item.reps}회 × ${item.sets}세트`;
-          return `
-            <div class="log-item">
-              <div>
-                <div><span class="badge">${item.part}</span><strong>${item.name}</strong></div>
-                <div class="meta">${item.date} · ${detail}</div>
-              </div>
-              <div class="actions">
-                ${!item.isCardio ? `<button onclick="addSet(${item.id})">+1세트</button>` : ""}
-                <button onclick="copyToInput(${item.id})">복사</button>
-                <button onclick="deleteLog(${item.id})">삭제</button>
-              </div>
-            </div>
-          `;
-        }).join("");
-      }
+    document.querySelectorAll('[data-sec]').forEach(btn => {
+      btn.addEventListener('click', () => startTimer(Number(btn.dataset.sec)));
+    });
+    document.getElementById('btnAdd15').addEventListener('click', () => {
+      if (!timerIv) startTimer(15);
+      else { timerEnd += 15000; updateTimerUI(); }
+    });
+    document.getElementById('btnStopTimer').addEventListener('click', () => {
+      if (timerIv) clearInterval(timerIv); timerIv = null;
+      timerDisplay.textContent = '00:00'; timerDisplay.className = 'timer-display';
+      timerStatus.textContent = '대기 중';
+    });
 
-      const select = document.getElementById("chartExercise");
-      const names = [...new Set(logs.map(x => x.name))];
-      const prevVal = select.value;
-      select.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join("");
-      if (names.includes(prevVal)) select.value = prevVal;
-      renderChart();
-    }
-
-    function renderChart() {
-      const canvas = document.getElementById("trendCanvas");
-      const ctx = canvas.getContext("2d");
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const name = document.getElementById("chartExercise").value;
-      const series = logs.filter(x => x.name === name).slice().reverse();
-      if (series.length < 2) {
-        ctx.fillStyle = "#94a3b8";
-        ctx.font = "14px sans-serif";
-        ctx.fillText("같은 종목을 2회 이상 기록하면 추세선이 표시됩니다.", 20, 95);
-        return;
-      }
-      const vals = series.map(x => x.isCardio ? (x.minutes || 1) : (x.weight || 1));
-      const max = Math.max(...vals);
-      const min = Math.min(...vals);
-      const span = max - min || 1;
-      const padX = 36, padY = 24;
-      const w = canvas.width - padX * 2;
-      const h = canvas.height - padY * 2;
-
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      vals.forEach((v, i) => {
-        const x = padX + (i / (vals.length - 1)) * w;
-        const y = padY + h - ((v - min) / span) * h;
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-
-      ctx.fillStyle = "#f8fafc";
-      ctx.font = "12px sans-serif";
-      vals.forEach((v, i) => {
-        const x = padX + (i / (vals.length - 1)) * w;
-        const y = padY + h - ((v - min) / span) * h;
-        ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillText(String(v), x - 8, y - 9);
-      });
-    }
-
-    function exportJson() {
-      const blob = new Blob([JSON.stringify({ logs, customDict }, null, 2)], { type: "application/json" });
+    // Export / Import JSON
+    document.getElementById('btnExport').addEventListener('click', () => {
+      const data = JSON.stringify(loadLogs(), null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `workout-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
+      const a = document.createElement('a');
+      a.href = url; a.download = `workout-memo-${getTodayStr()}.json`; a.click();
       URL.revokeObjectURL(url);
-    }
+    });
 
-    function importJson(e) {
+    const fileInput = document.getElementById('fileInput');
+    document.getElementById('btnImport').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          const data = JSON.parse(reader.result);
-          if (Array.isArray(data.logs)) {
-            logs = data.logs;
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
-          }
-          if (data.customDict && typeof data.customDict === "object") {
-            customDict = data.customDict;
-            localStorage.setItem(DICT_KEY, JSON.stringify(customDict));
-          }
-          renderAll();
-        } catch { alert("JSON 형식이 올바르지 않습니다."); }
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed)) { saveLogs(parsed); renderAll(); alert('복원되었습니다.'); }
+        } catch { alert('올바른 백업 파일이 아닙니다.'); }
       };
       reader.readAsText(file);
-    }
+      fileInput.value = '';
+    });
 
+    function renderAll() { renderLogs(); renderChart(); }
+    syncDateUI();
     renderAll();
   </script>
 </body>
