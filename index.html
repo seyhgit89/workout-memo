@@ -138,9 +138,12 @@
     .kpi-val.flat { color: var(--accent); }
     .chart-area { width: 100%; height: 136px; background: #090e1a; border-radius: 12px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; padding: 6px; overflow: hidden; }
     .chart-empty { font-size: 12px; color: var(--muted); text-align: center; padding: 0 10px; }
+    .chart-dot-hit { cursor: pointer; }
+    .chart-dot-active { stroke: var(--amber); stroke-width: 2.5; }
     .num-series { display: flex; gap: 6px; overflow-x: auto; padding-top: 9px; scrollbar-width: none; }
     .num-series::-webkit-scrollbar { display: none; }
-    .num-chip { flex: 0 0 auto; background: #090e1a; border: 1px solid var(--border); border-radius: 9px; padding: 5px 8px; font-size: 11px; display: flex; flex-direction: column; gap: 1px; }
+    .num-chip { flex: 0 0 auto; background: #090e1a; border: 1px solid var(--border); border-radius: 9px; padding: 5px 8px; font-size: 11px; display: flex; flex-direction: column; gap: 1px; cursor: pointer; }
+    .num-chip.active-chip { border-color: var(--accent); background: rgba(56, 189, 248, 0.14); }
     .num-chip span { color: var(--muted); font-size: 10px; }
     .num-chip strong { color: #f1f5f9; font-variant-numeric: tabular-nums; }
 
@@ -196,7 +199,7 @@
   <header>
     <div class="title-wrap">
       <h1>운동메모</h1>
-      <p>오타 보정 · 유산소 3종 · 부위별 색상 · 인라인 5일 기록</p>
+      <p>오늘 자동 저장 · 캘린더/그래프 연동 · 인라인 5일 기록</p>
     </div>
     <div class="top-actions">
       <button type="button" id="btnExport">백업</button>
@@ -241,7 +244,7 @@
         </div>
 
         <div id="memoBox">
-          <textarea id="rawMemoInput" placeholder="메모장 내용을 그대로 붙여넣으세요. 오타도 자동 보정됩니다.&#10;예: 덤벨 사래래 10kg 12, 싸이클 30분, 스테퍼 20분"></textarea>
+          <textarea id="rawMemoInput" placeholder="메모장 내용을 그대로 붙여넣으세요. 저장 시 오늘 날짜로 기록됩니다.&#10;예: 덤벨 사래래 10kg 12, 싸이클 30분, 스테퍼 20분"></textarea>
         </div>
 
         <div id="singleBox" style="display:none;">
@@ -273,7 +276,7 @@
         </div>
 
         <div class="form-footer">
-          <div class="preview-box" id="previewBox">메모장 붙여넣기 기본 · 오타 보정 및 부위 자동 분류</div>
+          <div class="preview-box" id="previewBox">저장 시 항상 오늘 날짜로 기록됩니다.</div>
           <button type="button" class="save-btn" id="btnSave">저장</button>
         </div>
       </div>
@@ -293,7 +296,7 @@
       </div>
     </div>
 
-    <div class="col-right">
+    <div class="col-right" id="recordColumn">
       <div class="card">
         <div class="section-label">
           <span>개별 운동 기록</span>
@@ -455,16 +458,16 @@
       };
     }
 
-    function parseBulkText(text, defaultDate) {
+    function parseBulkText(text, defaultDate, forceTodayForLines = false) {
       const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
       let curDate = defaultDate;
       const results = [];
       lines.forEach((line, idx) => {
         const dateM = line.match(/^(\d{1,2})월\s*(\d{1,2})일$/);
-        if (dateM) {
+        if (dateM && !forceTodayForLines) {
           curDate = `2026-${String(dateM[1]).padStart(2, '0')}-${String(dateM[2]).padStart(2, '0')}`;
-        } else {
-          const entry = parseLineToEntry(line, curDate, idx * 10);
+        } else if (!dateM) {
+          const entry = parseLineToEntry(line, forceTodayForLines ? getTodayStr() : curDate, idx * 10);
           if (entry) results.push(entry);
         }
       });
@@ -473,7 +476,7 @@
 
     function initStorage() {
       if (!localStorage.getItem(STORAGE_KEY)) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(parseBulkText(SEED_RAW, '2026-12-20')));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parseBulkText(SEED_RAW, '2026-12-20', false)));
       }
     }
     function loadLogs() {
@@ -529,12 +532,13 @@
     const numSeries = document.getElementById('numSeries');
     const summaryStrip = document.getElementById('summaryStrip');
     const logList = document.getElementById('logList');
+    const recordColumn = document.getElementById('recordColumn');
 
     exerciseInput.addEventListener('input', () => {
       const raw = exerciseInput.value.trim();
-      if (!raw) { previewBox.textContent = '오타 보정 및 부위 자동 분류를 지원합니다.'; return; }
+      if (!raw) { previewBox.textContent = '저장 시 항상 오늘 날짜로 기록됩니다.'; return; }
       const info = classify(raw);
-      previewBox.textContent = `인식: [${info.part}] ${info.name}${info.isCardio ? ' (유산소 · 분 기준)' : ''}`;
+      previewBox.textContent = `인식: [${info.part}] ${info.name} · 오늘 기록`;
     });
 
     function setViewMode(mode) {
@@ -544,7 +548,7 @@
       renderLogs();
     }
 
-    function setSelectedDate(dateStr, switchToSelected = true) {
+    function setSelectedDate(dateStr, switchToSelected = true, scrollOnMobile = false) {
       selectedDate = dateStr;
       calYear = Number(dateStr.slice(0, 4));
       calMonth = Number(dateStr.slice(5, 7)) - 1;
@@ -555,6 +559,9 @@
       }
       syncDateUI();
       renderAll();
+      if (scrollOnMobile && window.innerWidth < 820) {
+        recordColumn.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     }
 
     function syncDateUI() {
@@ -592,15 +599,15 @@
         if (workoutDates.has(dateStr)) cell.classList.add('has-workout');
         if (dateStr === todayStr) cell.classList.add('is-today-cell');
         if (dateStr === selectedDate) cell.classList.add('selected');
-        cell.addEventListener('click', () => setSelectedDate(dateStr, true));
+        cell.addEventListener('click', () => setSelectedDate(dateStr, true, true));
         frag.appendChild(cell);
       }
       calGrid.replaceChildren(frag);
     }
 
-    document.getElementById('btnPrevDate').addEventListener('click', () => setSelectedDate(shiftDateStr(selectedDate, -1), true));
-    document.getElementById('btnNextDate').addEventListener('click', () => setSelectedDate(shiftDateStr(selectedDate, 1), true));
-    btnToday.addEventListener('click', () => setSelectedDate(getTodayStr(), true));
+    document.getElementById('btnPrevDate').addEventListener('click', () => setSelectedDate(shiftDateStr(selectedDate, -1), true, false));
+    document.getElementById('btnNextDate').addEventListener('click', () => setSelectedDate(shiftDateStr(selectedDate, 1), true, false));
+    btnToday.addEventListener('click', () => setSelectedDate(getTodayStr(), true, false));
 
     btnToggleCal.addEventListener('click', () => {
       calOpen = !calOpen;
@@ -655,11 +662,13 @@
     });
 
     document.getElementById('btnSave').addEventListener('click', () => {
+      const todayStr = getTodayStr();
       const logs = loadLogs();
+
       if (inputMode === 'memo') {
         const text = rawMemoInput.value.trim();
         if (!text) return rawMemoInput.focus();
-        const parsedList = parseBulkText(text, selectedDate);
+        const parsedList = parseBulkText(text, todayStr, true);
         if (parsedList.length) {
           logs.push(...parsedList);
           preferredChartName = parsedList[0].name;
@@ -672,14 +681,14 @@
         const r = Number(repsInput.value || (info.isCardio ? 25 : 10));
         if (info.isCardio) {
           logs.push({
-            id: Date.now() + Math.random(), date: selectedDate, part: '유산소', name: info.name,
+            id: Date.now() + Math.random(), date: todayStr, part: '유산소', name: info.name,
             isCardio: true, minutes: r, maxWeight: r, totalVolume: r, totalSets: 1, detail: `${r}분`
           });
         } else {
           const w = Number(weightInput.value || 0);
           const s = Math.max(1, Number(setsInput.value || 1));
           logs.push({
-            id: Date.now() + Math.random(), date: selectedDate, part: info.part, name: info.name,
+            id: Date.now() + Math.random(), date: todayStr, part: info.part, name: info.name,
             isCardio: false, minutes: 0, maxWeight: w, totalVolume: Math.round(w * r * s), totalSets: s,
             detail: `${w}kg ${Array(s).fill(r).join(', ')}`
           });
@@ -687,8 +696,16 @@
         preferredChartName = info.name;
         exerciseInput.value = ''; weightInput.value = ''; repsInput.value = '';
       }
+
       saveLogs(logs);
-      previewBox.textContent = `${formatDateKorean(selectedDate)} 기록이 저장되었습니다.`;
+      selectedDate = todayStr;
+      calYear = Number(todayStr.slice(0, 4));
+      calMonth = Number(todayStr.slice(5, 7)) - 1;
+      viewMode = 'selected';
+      document.getElementById('tabSelectedDate').classList.add('active');
+      document.getElementById('tabAllDates').classList.remove('active');
+      syncDateUI();
+      previewBox.textContent = `오늘(${formatDateKorean(todayStr)}) 기록이 저장되었습니다.`;
       renderAll();
     });
 
@@ -785,7 +802,7 @@
           groupEl.className = 'date-group';
           groupEl.innerHTML = `<div class="date-group-head"><span class="date-group-title">${formatDateKorean(d)}</span><span class="date-group-meta">${items.length}종목 · ${sets}세트</span></div>`;
           items.forEach(item => groupEl.appendChild(createLogRow(item, logs)));
-          groupEl.querySelector('.date-group-head').addEventListener('click', () => setSelectedDate(d, true));
+          groupEl.querySelector('.date-group-head').addEventListener('click', () => setSelectedDate(d, true, true));
           logList.appendChild(groupEl);
         });
       }
@@ -843,13 +860,41 @@
       const deltaText = delta === null ? '-' : (delta > 0 ? `+${delta.toLocaleString()}${unit}` : `${delta.toLocaleString()}${unit}`);
       const deltaClass = delta === null ? 'flat' : (delta > 0 ? 'pos' : (delta < 0 ? 'neg' : 'flat'));
       kpiGrid.innerHTML = `<div class="kpi-box"><div class="kpi-label">최고 기록</div><div class="kpi-val">${best.toLocaleString()}${unit}</div></div><div class="kpi-box"><div class="kpi-label">최근 기록</div><div class="kpi-val flat">${latest.toLocaleString()}${unit}</div></div><div class="kpi-box"><div class="kpi-label">전회 대비</div><div class="kpi-val ${deltaClass}">${deltaText}</div></div>`;
-      numSeries.innerHTML = points.map(p => `<div class="num-chip"><span>${p.date.slice(5)}</span><strong>${p.val.toLocaleString()}${unit}</strong></div>`).join('');
-      if (points.length < 2) { chartArea.innerHTML = `<div class="chart-empty">${target}: <strong>${latest}${unit}</strong></div>`; return; }
+      numSeries.innerHTML = points.map(p => `<div class="num-chip ${p.date === selectedDate ? 'active-chip' : ''}" data-date="${p.date}"><span>${p.date.slice(5)}</span><strong>${p.val.toLocaleString()}${unit}</strong></div>`).join('');
+
+      if (points.length < 2) {
+        const p = points[0];
+        chartArea.innerHTML = `<div class="chart-empty chart-dot-hit" data-date="${p.date}">${target}: <strong>${latest}${unit}</strong> (${p.date.slice(5)} 탭해 기록 보기)</div>`;
+        return;
+      }
       const w = 340, h = 118, padX = 24, padY = 20, minV = Math.min(...vals), maxV = Math.max(...vals), span = maxV - minV || 1;
       const coords = points.map((p, idx) => ({ ...p, x: padX + (idx / (points.length - 1)) * (w - padX * 2), y: h - padY - ((p.val - minV) / span) * (h - padY * 2) }));
       const poly = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
-      chartArea.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%"><polyline fill="none" stroke="#38bdf8" stroke-width="2.4" points="${poly}" />${coords.map(c => `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.5" fill="#38bdf8" /><text x="${c.x.toFixed(1)}" y="${(c.y - 7).toFixed(1)}" fill="#e2e8f0" font-size="9" font-weight="700" text-anchor="middle">${c.val}</text><text x="${c.x.toFixed(1)}" y="${h - 4}" fill="#64748b" font-size="8" text-anchor="middle">${c.date.slice(5)}</text>`).join('')}</svg>`;
+      chartArea.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" width="100%" height="100%">
+          <polyline fill="none" stroke="#38bdf8" stroke-width="2.4" points="${poly}" />
+          ${coords.map(c => {
+            const active = c.date === selectedDate;
+            return `
+              <g class="chart-dot-hit" data-date="${c.date}">
+                <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="12" fill="transparent" />
+                <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${active ? '5' : '3.8'}" fill="${active ? '#fbbf24' : '#38bdf8'}" class="${active ? 'chart-dot-active' : ''}" />
+                <text x="${c.x.toFixed(1)}" y="${(c.y - 8).toFixed(1)}" fill="#e2e8f0" font-size="9" font-weight="700" text-anchor="middle">${c.val}</text>
+                <text x="${c.x.toFixed(1)}" y="${h - 4}" fill="${active ? '#fbbf24' : '#64748b'}" font-size="8" font-weight="${active ? '800' : '400'}" text-anchor="middle">${c.date.slice(5)}</text>
+              </g>
+            `;
+          }).join('')}
+        </svg>
+      `;
     }
+
+    function handleChartDateSelect(e) {
+      const target = e.target.closest('[data-date]');
+      if (!target || !target.dataset.date) return;
+      setSelectedDate(target.dataset.date, true, true);
+    }
+    chartArea.addEventListener('click', handleChartDateSelect);
+    numSeries.addEventListener('click', handleChartDateSelect);
 
     chartSelect.addEventListener('change', () => { preferredChartName = chartSelect.value; renderChart(); });
     document.getElementById('btnExport').addEventListener('click', () => {
