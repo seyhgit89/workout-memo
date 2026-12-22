@@ -36,13 +36,53 @@
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 13px; margin-bottom: 12px; }
     .section-label { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
 
-    /* Date Bar */
-    .date-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 8px 10px; margin-bottom: 12px; }
+    /* Date Bar & Monthly Calendar */
+    .date-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .date-nav-btn { padding: 7px 11px; font-size: 14px; background: var(--card-2); }
-    .date-center { display: flex; align-items: center; gap: 6px; flex: 1; justify-content: center; }
-    input[type="date"] { background: var(--card-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; font-size: 14px; font-weight: 700; font-family: inherit; color-scheme: dark; }
+    .date-center { display: flex; align-items: center; gap: 6px; flex: 1; justify-content: center; flex-wrap: wrap; }
+    .selected-date-label {
+      font-size: 15px; font-weight: 800; color: var(--text); padding: 5px 8px;
+      background: #090e1a; border: 1px solid var(--border); border-radius: 10px;
+    }
     .today-pill { font-size: 12px; padding: 6px 9px; border-radius: 9px; background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.4); color: var(--accent); }
     .today-pill.is-today { background: var(--card-2); border-color: var(--border); color: var(--muted); }
+
+    .cal-wrap { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .cal-month-nav { display: flex; align-items: center; gap: 8px; }
+    .cal-month-nav button { padding: 4px 9px; font-size: 12px; }
+    .cal-month-title { font-size: 13px; font-weight: 800; color: #f1f5f9; }
+    .cal-count-badge {
+      font-size: 11px; font-weight: 700; color: var(--green);
+      background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.35);
+      padding: 3px 8px; border-radius: 999px;
+    }
+    .cal-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    .cal-weekdays span:first-child { color: #f87171; }
+    .cal-weekdays span:last-child { color: #60a5fa; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-cell {
+      aspect-ratio: 1 / 0.92; border-radius: 10px; border: 1px solid transparent;
+      background: #090e1a; color: #cbd5e1; font-size: 12px; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 2px; position: relative;
+    }
+    .cal-cell.empty { background: transparent; border: none; pointer-events: none; }
+    .cal-cell.has-workout {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #f8fafc;
+      font-weight: 800;
+    }
+    .cal-cell.has-workout::after {
+      content: ""; width: 5px; height: 5px; border-radius: 50%;
+      background: var(--green); margin-top: 2px;
+    }
+    .cal-cell.is-today-cell { box-shadow: inset 0 0 0 1px var(--amber); }
+    .cal-cell.selected {
+      background: var(--accent); color: #04131d; border-color: var(--accent); font-weight: 900;
+    }
+    .cal-cell.selected.has-workout::after { background: #04131d; }
 
     /* Input Tabs */
     .input-tabs { display: flex; gap: 6px; margin-bottom: 9px; }
@@ -96,6 +136,7 @@
     .stat-pill { font-size: 12px; color: #cbd5e1; background: #090e1a; border: 1px solid var(--border); border-radius: 9px; padding: 5px 9px; }
     .stat-pill strong { color: var(--accent); }
     .date-group { border: 1px solid var(--border); background: #0d1526; border-radius: 13px; padding: 10px; margin-bottom: 10px; }
+    .date-group:last-child { margin-bottom: 0; }
     .date-group-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border); cursor: pointer; }
     .date-group-title { font-size: 13px; font-weight: 800; color: #f1f5f9; }
     .date-group-meta { font-size: 11px; color: var(--muted); }
@@ -115,7 +156,7 @@
   <header>
     <div class="title-wrap">
       <h1>운동메모</h1>
-      <p>점진적 과부하 · 개별/메모장 입력 · 추세</p>
+      <p>운동일 캘린더 · 점진적 과부하 · 추세</p>
     </div>
     <div class="top-actions">
       <button type="button" id="btnExport">백업</button>
@@ -124,13 +165,32 @@
     </div>
   </header>
 
-  <div class="date-bar">
-    <button type="button" class="date-nav-btn" id="btnPrevDate">◀</button>
-    <div class="date-center">
-      <input type="date" id="datePicker" />
-      <button type="button" class="today-pill" id="btnToday">오늘</button>
+  <!-- Calendar Card -->
+  <div class="card">
+    <div class="date-bar">
+      <button type="button" class="date-nav-btn" id="btnPrevDate">◀</button>
+      <div class="date-center">
+        <span class="selected-date-label" id="selectedDateLabel"></span>
+        <button type="button" class="today-pill" id="btnToday">오늘</button>
+        <button type="button" class="today-pill" id="btnToggleCal">달력 접기</button>
+      </div>
+      <button type="button" class="date-nav-btn" id="btnNextDate">▶</button>
     </div>
-    <button type="button" class="date-nav-btn" id="btnNextDate">▶</button>
+
+    <div class="cal-wrap" id="calWrap">
+      <div class="cal-head">
+        <div class="cal-month-nav">
+          <button type="button" id="btnPrevMonth">◀</button>
+          <span class="cal-month-title" id="calMonthTitle"></span>
+          <button type="button" id="btnNextMonth">▶</button>
+        </div>
+        <span class="cal-count-badge" id="calCountBadge">이번 달 0일</span>
+      </div>
+      <div class="cal-weekdays">
+        <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
   </div>
 
   <div class="card">
@@ -168,7 +228,7 @@
     </div>
 
     <div id="memoBox" style="display:none;">
-      <textarea id="rawMemoInput" placeholder="메모장 내용을 그대로 붙여넣으세요.&#10;예: 덤벨 숄더프레스 16kg 12, 11, 11"></textarea>
+      <textarea id="rawMemoInput" placeholder="메모장 내용을 그대로 붙여넣으세요.&#10;예: 덤벨 숄더프레스 16kg 12, 11, 11 (드롭세트) 10kg 12"></textarea>
     </div>
 
     <div class="form-footer">
@@ -448,7 +508,6 @@
       const clean = line.trim();
       if (!clean) return null;
 
-      // 유산소 처리
       if (clean.includes('러닝머신') || clean.includes('트레드밀') || clean.includes('분')) {
         const minM = clean.match(/(\d+)\s*분/);
         const mins = minM ? Number(minM[1]) : 25;
@@ -460,13 +519,11 @@
         };
       }
 
-      // 운동명 추출 (첫 숫자 또는 빈봉 앞까지)
       const splitMatch = clean.match(/^([^\d(]+?)(?=\s*(?:\d|빈봉|한\s*손))/);
       const rawName = splitMatch ? splitMatch[1].trim() : clean.split(/\s+/)[0];
       const info = classify(rawName);
       const rest = clean.slice(rawName.length).trim();
 
-      // lb -> kg 환산 및 세트별 볼륨/최고중량 계산
       let currentWeight = 0;
       let maxWeight = 0;
       let totalVolume = 0;
@@ -493,15 +550,11 @@
 
       return {
         id: Date.now() + idxOffset + Math.random(),
-        date: dateStr,
-        part: info.part,
-        name: info.name,
-        isCardio: false,
-        minutes: 0,
+        date: dateStr, part: info.part, name: info.name,
+        isCardio: false, minutes: 0,
         maxWeight: Math.round(maxWeight * 10) / 10,
         totalVolume: Math.round(totalVolume),
-        totalSets,
-        detail: rest
+        totalSets, detail: rest
       };
     }
 
@@ -555,14 +608,23 @@
     }
 
     initStorage();
-    let selectedDate = '2026-12-20';
+    let selectedDate = getTodayStr();
+    let calYear = Number(selectedDate.slice(0, 4));
+    let calMonth = Number(selectedDate.slice(5, 7)) - 1;
+    let calOpen = true;
     let viewMode = 'selected';
     let inputMode = 'single';
     let metricMode = 'weight';
     let preferredChartName = '덤벨 숄더 프레스';
 
-    const datePicker = document.getElementById('datePicker');
+    const selectedDateLabel = document.getElementById('selectedDateLabel');
     const btnToday = document.getElementById('btnToday');
+    const btnToggleCal = document.getElementById('btnToggleCal');
+    const calWrap = document.getElementById('calWrap');
+    const calMonthTitle = document.getElementById('calMonthTitle');
+    const calCountBadge = document.getElementById('calCountBadge');
+    const calGrid = document.getElementById('calGrid');
+
     const exerciseInput = document.getElementById('exerciseInput');
     const weightInput = document.getElementById('weightInput');
     const repsInput = document.getElementById('repsInput');
@@ -578,17 +640,77 @@
     const summaryStrip = document.getElementById('summaryStrip');
     const logList = document.getElementById('logList');
 
+    function setSelectedDate(dateStr) {
+      selectedDate = dateStr;
+      calYear = Number(dateStr.slice(0, 4));
+      calMonth = Number(dateStr.slice(5, 7)) - 1;
+      syncDateUI();
+      renderAll();
+    }
+
     function syncDateUI() {
-      datePicker.value = selectedDate;
+      selectedDateLabel.textContent = formatDateKorean(selectedDate);
       const isToday = selectedDate === getTodayStr();
       btnToday.classList.toggle('is-today', isToday);
       btnToday.textContent = isToday ? '오늘' : '오늘로';
     }
 
-    document.getElementById('btnPrevDate').addEventListener('click', () => { selectedDate = shiftDateStr(selectedDate, -1); syncDateUI(); renderAll(); });
-    document.getElementById('btnNextDate').addEventListener('click', () => { selectedDate = shiftDateStr(selectedDate, 1); syncDateUI(); renderAll(); });
-    btnToday.addEventListener('click', () => { selectedDate = getTodayStr(); syncDateUI(); renderAll(); });
-    datePicker.addEventListener('change', () => { if (datePicker.value) { selectedDate = datePicker.value; syncDateUI(); renderAll(); } });
+    function renderCalendar() {
+      const logs = loadLogs();
+      const workoutDates = new Set(logs.map(l => l.date));
+      const monthPrefix = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-`;
+      const workoutDaysInMonth = [...workoutDates].filter(d => d.startsWith(monthPrefix)).length;
+
+      calMonthTitle.textContent = `${calYear}년 ${calMonth + 1}월`;
+      calCountBadge.textContent = `이번 달 ${workoutDaysInMonth}일 운동`;
+
+      const firstDay = new Date(calYear, calMonth, 1).getDay();
+      const lastDate = new Date(calYear, calMonth + 1, 0).getDate();
+      const todayStr = getTodayStr();
+
+      calGrid.innerHTML = '';
+      for (let i = 0; i < firstDay; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'cal-cell empty';
+        calGrid.appendChild(empty);
+      }
+
+      for (let d = 1; d <= lastDate; d++) {
+        const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'cal-cell';
+        cell.textContent = d;
+
+        if (workoutDates.has(dateStr)) cell.classList.add('has-workout');
+        if (dateStr === todayStr) cell.classList.add('is-today-cell');
+        if (dateStr === selectedDate) cell.classList.add('selected');
+
+        cell.addEventListener('click', () => setSelectedDate(dateStr));
+        calGrid.appendChild(cell);
+      }
+    }
+
+    document.getElementById('btnPrevDate').addEventListener('click', () => setSelectedDate(shiftDateStr(selectedDate, -1)));
+    document.getElementById('btnNextDate').addEventListener('click', () => setSelectedDate(shiftDateStr(selectedDate, 1)));
+    btnToday.addEventListener('click', () => setSelectedDate(getTodayStr()));
+
+    btnToggleCal.addEventListener('click', () => {
+      calOpen = !calOpen;
+      calWrap.style.display = calOpen ? 'block' : 'none';
+      btnToggleCal.textContent = calOpen ? '달력 접기' : '달력 펼치기';
+    });
+
+    document.getElementById('btnPrevMonth').addEventListener('click', () => {
+      calMonth -= 1;
+      if (calMonth < 0) { calMonth = 11; calYear -= 1; }
+      renderCalendar();
+    });
+    document.getElementById('btnNextMonth').addEventListener('click', () => {
+      calMonth += 1;
+      if (calMonth > 11) { calMonth = 0; calYear += 1; }
+      renderCalendar();
+    });
 
     document.getElementById('tabSingleInput').addEventListener('click', (e) => {
       inputMode = 'single'; e.target.classList.add('active');
@@ -722,10 +844,10 @@
           `;
           items.forEach(item => groupEl.appendChild(createLogRow(item)));
           groupEl.querySelector('.date-group-head').addEventListener('click', () => {
-            selectedDate = d; viewMode = 'selected';
+            viewMode = 'selected';
             document.getElementById('tabSelectedDate').classList.add('active');
             document.getElementById('tabAllDates').classList.remove('active');
-            syncDateUI(); renderLogs();
+            setSelectedDate(d);
           });
           logList.appendChild(groupEl);
         });
@@ -735,7 +857,15 @@
     logList.addEventListener('click', (e) => {
       const delId = e.target.dataset.del;
       if (!delId) return;
-      saveLogs(loadLogs().filter(item => String(item.id) !== delId));
+      const logs = loadLogs();
+      const target = logs.find(item => String(item.id) === delId);
+      if (!target) return;
+
+      const summary = target.isCardio ? `${target.minutes}분` : target.detail;
+      const ok = window.confirm(`[${formatDateKorean(target.date)}] ${target.name}\n${summary}\n\n이 기록을 삭제하겠습니까?`);
+      if (!ok) return;
+
+      saveLogs(logs.filter(item => String(item.id) !== delId));
       renderAll();
     });
 
@@ -854,7 +984,7 @@
       reader.readAsText(file); fileInput.value = '';
     });
 
-    function renderAll() { renderLogs(); renderChart(); }
+    function renderAll() { renderCalendar(); renderLogs(); renderChart(); }
     syncDateUI(); renderAll();
   </script>
 </body>
